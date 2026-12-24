@@ -47,7 +47,7 @@ try:
         "SP.DYN.LE00.IN": "life_expectancy",
         "MS.MIL.XPND.GD.ZS": "military_spending",
     })
-
+# 
     # Step 2: Convert country codes into names
     names = wb.economy.DataFrame()["name"]
 
@@ -65,4 +65,25 @@ try:
 except Exception as e:
     print("ERROR:", repr(e))
     raise
-   
+
+try:
+    # order rows by country, then year
+    df = df.sort_values(["country", "year"]).reset_index(drop=True)
+
+    # target = average GDP growth of the next 5 years, per country
+    df["target"] = df.groupby("country")["gdp_growth"].transform(
+        lambda s: s.rolling(5).mean().shift(-5)
+    )
+
+    data = df.dropna(subset=["target"])              # keep rows that have an answer
+    train = data[data["year"] <= 2013]               # older years to learn from
+    test = data[data["year"] >= 2018]                # recent years to test on
+    latest = df[df["year"] == df["year"].max()]      # 2025 rows, for the ranking
+
+    train.to_csv("data/train.csv", index=False)
+    test.to_csv("data/test.csv", index=False)
+    latest.to_csv("data/latest.csv", index=False)
+    logger.info(f"Train: {train.shape}, Test: {test.shape}, Latest: {latest.shape}")
+except Exception as e:
+    logger.error(CustomException(e))
+    raise
